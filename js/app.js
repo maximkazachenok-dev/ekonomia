@@ -8,6 +8,7 @@ import { IncomeSheet } from './ui/income-sheet.js';
 import { AllocateSheet } from './ui/allocate-sheet.js';
 import { PurchaseSheet } from './ui/purchase-sheet.js';
 import { ShopSheet } from './ui/shop-sheet.js';
+import { AnalyticsScreen } from './screens/analytics.js';
 import { ShopsScreen } from './screens/shops.js';
 import { HomeScreen } from './screens/home.js';
 import { HistoryScreen } from './screens/history.js';
@@ -41,6 +42,7 @@ function useToday() {
 const TABS = [
   { id: 'home', label: 'Главная', icon: Icon.home },
   { id: 'shops', label: 'Расходы', icon: Icon.bag },
+  { id: 'analytics', label: 'Аналитика', icon: Icon.chart },
   { id: 'history', label: 'История', icon: Icon.list },
   { id: 'savings', label: 'Копилки', icon: Icon.piggy },
   { id: 'settings', label: 'Настройки', icon: Icon.settings },
@@ -296,7 +298,7 @@ function Budget({ backend, user, fid }) {
     updateFamily: (patch) => backend.updateFamily(fid, patch).catch((e) => showToast(e.message)),
   };
 
-  const Screen = { home: HomeScreen, shops: ShopsScreen, history: HistoryScreen, savings: SavingsScreen, settings: SettingsScreen }[tab];
+  const Screen = { home: HomeScreen, shops: ShopsScreen, analytics: AnalyticsScreen, history: HistoryScreen, savings: SavingsScreen, settings: SettingsScreen }[tab];
   const hasSpendable = envelopes.some((e) => !e.archived && e.kind !== 'savings');
 
   return html`<${AppContext.Provider} value=${ctx}>

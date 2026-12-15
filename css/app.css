@@ -312,7 +312,7 @@ label.btn { cursor: pointer; }
 .tabbar__pill {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   height: var(--tabbar-h);
   padding: 4px;
   border-radius: 31px;
@@ -684,3 +684,60 @@ button[data-pressed], .btn[data-pressed] { opacity: 0.6; }
 .daily__tap[data-pressed] { opacity: 1; transform: scale(0.98); }
 .icon-btn[data-pressed], .voice__mic[data-pressed], .voice__go[data-pressed], .color-pick[data-pressed], .day-grid__d[data-pressed] { opacity: 1; transform: scale(0.88); }
 .tx-select[data-pressed] { transform: scale(0.98); filter: brightness(0.95); }
+
+/* Аналитика расходов */
+.analysis { gap: 16px; }
+.analysis-month { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 8px; }
+.analysis-month .input { min-width: 0; width: 100%; }
+.analysis-month .icon-btn { font-size: 24px; }
+.analysis-month .icon-btn:disabled { opacity: .35; }
+.analysis-hero {
+  display: grid;
+  gap: 7px;
+  padding: 21px;
+  border-radius: var(--radius);
+  background: var(--text);
+  color: var(--surface);
+}
+.analysis-hero > strong { min-width: 0; overflow-wrap: anywhere; }
+.analysis-hero .money { color: inherit; }
+.analysis-comparison { font-size: 13px; }
+.analysis-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+.analysis-metrics > div { background: var(--surface); padding: 10px 7px; border-radius: var(--radius-sm); }
+.analysis-metrics dt { color: var(--muted); font-size: 11px; }
+.analysis-metrics dd { margin: 4px 0 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.analysis-panel { display: grid; gap: 12px; }
+.analysis-panel h2 { font-size: 18px; }
+.analysis-notice { flex-wrap: wrap; }
+.analysis-line, .analysis-day-label, .analysis-axis { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.analysis-line > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.analysis-day-label { font-size: 14px; }
+.analysis-days { display: flex; gap: 2px; height: 110px; }
+.analysis-days button { flex: 1; min-width: 0; display: flex; align-items: end; padding: 2px 0; border-radius: 4px; }
+.analysis-days button span { display: block; width: 100%; background: var(--surface-2); border-radius: 3px 3px 0 0; }
+.analysis-days button[aria-pressed="true"] span { background: var(--primary); }
+.analysis-days button:not([aria-pressed="true"]) span { background: color-mix(in srgb, var(--primary) 39%, var(--surface-2)); }
+.analysis-axis { font-size: 12px; color: var(--muted); margin-top: -8px; }
+.analysis-list { list-style: none; margin: 0; padding: 0; }
+.analysis-list > li + li { border-top: 1px solid var(--line); }
+.analysis-group { display: grid; width: 100%; padding: 9px 5px; gap: 6px; text-align: left; }
+.analysis-group[aria-pressed="true"] { background: var(--surface-2); border-radius: 7px; }
+.analysis-group .muted, .analysis-entry small { font-size: 12px; }
+.analysis-meter { display: block; height: 5px; border-radius: 6px; background: var(--line); }
+.analysis-meter span { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
+.analysis-entry { display: grid; grid-template-columns: 19px minmax(0, 1fr) auto; gap: 7px; align-items: baseline; padding: 10px 0; list-style: none; cursor: pointer; }
+.analysis-entry::-webkit-details-marker { display: none; }
+.analysis-entry small { display: block; color: var(--muted); margin-top: 3px; }
+.analysis-entry strong { overflow-wrap: anywhere; }
+.analysis-rank { color: var(--muted); font-size: 12px; }
+.analysis-entry-body { padding: 0 0 8px 26px; font-size: 13px; }
+@media (max-width: 360px) {
+  .tabbar { padding: 0 8px; gap: 5px; }
+  .tabbar__btn { font-size: 9px; }
+  .fab { width: 50px; height: 50px; }
+}

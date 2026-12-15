@@ -27,6 +27,7 @@ import {
   arrayUnion,
   getDoc,
   getDocs,
+  getDocsFromServer,
   updateDoc,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
@@ -275,8 +276,9 @@ export function createFirebaseBackend(config) {
       commit(batch);
     },
 
-    async fetchAllTransactions(fid) {
-      const s = await getDocs(query(famCol(fid, 'transactions'), orderBy('date', 'desc')));
+    async fetchAllTransactions(fid, { fromServer = false } = {}) {
+      const ref = query(famCol(fid, 'transactions'), orderBy('date', 'desc'));
+      const s = await (fromServer ? getDocsFromServer(ref) : getDocs(ref));
       return s.docs.map((d) => ({ id: d.id, ...d.data() }));
     },
 
