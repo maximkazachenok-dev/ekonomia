@@ -15,6 +15,18 @@ service cloud.firestore {
       return signedIn() && request.auth.uid in getAfter(/databases/$(db)/documents/families/$(fid)).data.members;
     }
 
+    function joinsWithInvite(fid) {
+      let uid = request.auth.uid;
+      let profile = getAfter(/databases/$(db)/documents/users/$(uid)).data;
+      let code = resource.data.inviteCode;
+      return !(uid in resource.data.members)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberNames'])
+        && request.resource.data.members == resource.data.members.concat([uid])
+        && request.resource.data.memberNames.diff(resource.data.memberNames).affectedKeys().hasOnly([uid])
+        && profile.familyId == fid && profile.joinCode == code
+        && get(/databases/$(db)/documents/invites/$(code)).data.familyId == fid;
+    }
+
     // Профиль: к какой семье относится пользователь
     match /users/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
@@ -31,16 +43,15 @@ service cloud.firestore {
     match /families/{fid} {
       allow read: if signedIn() && request.auth.uid in resource.data.members;
       allow create: if signedIn() && request.resource.data.members == [request.auth.uid];
-      // Участник меняет что угодно; новый человек (знающий код → id семьи) может только добавить себя
+      // Список участников растёт только при подтверждённом вступлении самого пользователя.
       allow update: if signedIn() && (
-        request.auth.uid in resource.data.members
-        || (
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberNames'])
-          && request.resource.data.members == resource.data.members.concat([request.auth.uid])
-        )
+        (request.auth.uid in resource.data.members
+          && request.resource.data.members == resource.data.members)
+        || joinsWithInvite(fid)
       );
 
-      match /{sub=**} {
+      // Минимум один вложенный документ: правило не распространяется на саму семью.
+      match /{collection}/{document}/{rest=**} {
         allow read: if isMember(fid);
         allow write: if isMemberAfter(fid);
       }
