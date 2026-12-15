@@ -97,6 +97,21 @@ export const DEFAULT_SHOPS = [
 
 export const shopName = (shop) => shop?.name || shop?.defaultName || 'Без раздела';
 
+export const FIRST_SHOP_PERIOD = '2026-12-10';
+
+// Старые документы не имеют periodStart. Только в переходном периоде
+// покупки определяют, какие из них остаются в рабочем списке.
+export function shopsForPeriod(shops, txs, period) {
+  const transitional = period.start === FIRST_SHOP_PERIOD;
+  const totals = transitional ? shopTotals(txs, period.start, period.end) : {};
+  return shops.map((shop) => {
+    const current = shop.periodStart
+      ? shop.periodStart === period.start
+      : period.start < FIRST_SHOP_PERIOD || (transitional && Boolean(totals[shop.id]));
+    return { ...shop, pastPeriod: !current, archived: !current || Boolean(shop.archived) };
+  });
+}
+
 // Сумма покупки: сумма позиций, если они есть, иначе введённая общая сумма.
 export function itemsTotal(items = []) {
   return items.reduce((s, it) => s + (it.amount || 0), 0);

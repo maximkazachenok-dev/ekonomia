@@ -2,7 +2,7 @@
 import {
   getPeriod, previousPeriod, dailyAllowance, envelopeProgress, periodSummary, sumExpenses,
   mainDailyEnvelope, mandatoryEnvelopes, planPeriod, newPlan, withIncome, allocate, allocationsFromPrevious, applyEnvelopeToPlan, envelopeLimit,
-  itemsTotal, shopTotals, itemSuggestions, lastPrice, shopName, priceChange, priceList,
+  itemsTotal, shopsForPeriod, shopTotals, itemSuggestions, lastPrice, shopName, priceChange, priceList,
   periodsSince, periodStats, statsTotals, monogram, allocateSubs, subSpent, activeSubs,
 } from '../js/lib/budget.js';
 import { parseAmount, formatAmount, toInputString } from '../js/lib/money.js';
@@ -37,6 +37,28 @@ eq(getPeriod('2028-02-29', 30), { start: '2028-02-29', end: '2028-03-30', days: 
 eq(getPeriod('2028-02-20', 30), { start: '2028-01-30', end: '2028-02-29', days: 30 }, 'payday=30: до конца февраля');
 eq(getPeriod('2026-10-01', 1), { start: '2026-10-01', end: '2026-11-01', days: 31 }, 'payday=1');
 eq(previousPeriod(getPeriod('2026-10-14', 10), 10), { start: '2026-09-10', end: '2026-10-10', days: 30 }, 'предыдущий период');
+
+// Переход на отдельные списки расходов с 10 декабря.
+const shopRecords = [
+  { id: 'old' }, { id: 'used' }, { id: 'hidden', archived: true },
+  { id: 'dec', name: 'Кофе', periodStart: '2026-12-10' },
+  { id: 'jan', name: 'Кофе', periodStart: '2027-01-10' },
+];
+const rolloverPurchases = [
+  { ...tx('2026-12-09', 1), shopId: 'old' },
+  { ...tx('2026-12-10', 1, 'main', 'deposit'), shopId: 'old' },
+  { ...tx('2026-12-10', 2), shopId: 'used' },
+  { ...tx('2027-01-09', 3), shopId: 'hidden' },
+];
+const listOn = (date, records = shopRecords) => shopsForPeriod(records, rolloverPurchases, getPeriod(date, 10));
+const activeIds = (list) => list.filter((s) => !s.archived).map((s) => s.id);
+eq(activeIds(listOn('2026-12-10')), ['used', 'dec'], '10 декабря: старая покупка и пополнение не сохраняют раздел');
+eq(activeIds(listOn('2027-01-09')), ['used', 'dec'], '9 января: декабрьские разделы ещё видны');
+eq(activeIds(listOn('2027-01-10', shopRecords.slice(0, -1))), [], '10 января: список пуст до создания первого раздела');
+eq(activeIds(listOn('2027-01-10')), ['jan'], 'новый одноимённый раздел активен без покупок');
+eq(listOn('2027-01-10').map((s) => s.id), shopRecords.map((s) => s.id), 'архив сохраняет исходные id для истории');
+eq(activeIds(listOn('2027-03-10')), [], 'пропущенные месяцы не переносят разделы');
+eq(shopRecords[1], { id: 'used' }, 'просмотр архива не меняет документы');
 
 // ── Дневной лимит ──
 const period = getPeriod('2026-10-10', 10); // 31 день

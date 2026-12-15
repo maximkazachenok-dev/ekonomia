@@ -17,7 +17,7 @@ import { Onboarding } from './screens/onboarding.js';
 import { LoginScreen } from './screens/login.js';
 import { createBackend, balanceChangesFor } from './data/store.js';
 import {
-  getPeriod, previousPeriod, periodSummary, applyEnvelopeToPlan, mainDailyEnvelope, DEFAULT_SHOPS, shopName,
+  getPeriod, previousPeriod, periodSummary, applyEnvelopeToPlan, mainDailyEnvelope, DEFAULT_SHOPS, FIRST_SHOP_PERIOD, shopsForPeriod, shopName,
   newPlan, withIncome, allocate, allocationsFromPrevious, allocateSubs,
 } from './lib/budget.js';
 import { todayISO, formatDay } from './lib/dates.js';
@@ -64,13 +64,15 @@ function Budget({ backend, user, fid }) {
   const [allocEnv, setAllocEnv] = useState(null);
   const [extraPeriods, setExtraPeriods] = useState(0);
   const [periods, setPeriods] = useState(null);
-  const [shops, setShops] = useState(null);
+  const [shopRecords, setShops] = useState(null);
   const [purchaseOpts, setPurchaseOpts] = useState(null);
   const [shopEdit, setShopEdit] = useState(null);
   const [openShopId, setOpenShopId] = useState(null);
 
   const payday = family?.payday || 10;
   const period = useMemo(() => getPeriod(today, payday), [today, payday]);
+  const shopPeriod = useMemo(() => getPeriod(today, 10), [today]);
+  const shops = useMemo(() => shopRecords && shopsForPeriod(shopRecords, txs || [], shopPeriod), [shopRecords, txs, shopPeriod]);
   const prevPeriod = useMemo(() => previousPeriod(period, payday), [period, payday]);
   // Грузим текущий и прошлый период; «Показать раньше» в истории добавляет ещё по одному.
   const since = useMemo(() => {
@@ -87,8 +89,8 @@ function Budget({ backend, user, fid }) {
 
   // Разделы «Другое» и «Бытовая химия и гигиена» есть в каждом бюджете (в том числе созданном до их появления)
   useEffect(() => {
-    if (shops && DEFAULT_SHOPS.some((d) => !shops.find((s) => s.id === d.id))) backend.ensureDefaultShops(fid);
-  }, [shops === null]);
+    if (shopPeriod.start < FIRST_SHOP_PERIOD && shops && DEFAULT_SHOPS.some((d) => !shops.find((s) => s.id === d.id))) backend.ensureDefaultShops(fid);
+  }, [shops === null, shopPeriod.start]);
 
   // v1.7.0: главный конверт «Магазин» переименован в «Расходы» (один раз; потом имя можно менять как угодно)
   useEffect(() => {
@@ -263,11 +265,16 @@ function Budget({ backend, user, fid }) {
     openEnvelope: setEnvEdit,
     shops,
     shopById,
+    shopPeriod,
+    shopsOn: (date) => {
+      const selected = getPeriod(date, 10);
+      return selected.start === shopPeriod.start ? shops : shopsForPeriod(shopRecords, txs, selected);
+    },
     openShopId,
     setOpenShopId,
     openPurchase: setPurchaseOpts,
     openShopEdit: setShopEdit,
-    saveShop: (shop) => backend.saveShop(fid, shop).catch((e) => showToast(e.message)),
+    saveShop: (shop, date = today) => backend.saveShop(fid, shop.id ? shop : { ...shop, periodStart: getPeriod(date, 10).start }).catch((e) => showToast(e.message)),
     openSummary: () => setSummaryOpen(true),
     openStats: () => setStatsOpen(true),
     periods,
@@ -310,7 +317,7 @@ function Budget({ backend, user, fid }) {
       html`<button class="fab" onClick=${() => setTxOpts({})} aria-label="Добавить трату">${Icon.plus}</button>`}
       ${tab === 'shops' &&
       mainDailyEnvelope(envelopes) &&
-      html`<button class="fab" onClick=${() => setPurchaseOpts({ shopId: openShopId || 'other' })} aria-label="Добавить покупку">${Icon.plus}</button>`}
+      html`<button class="fab" onClick=${() => setPurchaseOpts({ shopId: shopById[openShopId]?.archived ? null : openShopId })} aria-label="Добавить покупку">${Icon.plus}</button>`}
     </nav>
 
     <${TxSheet} opts=${txOpts} onClose=${() => setTxOpts(null)} />
