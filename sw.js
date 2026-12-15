@@ -1,7 +1,7 @@
 // Service worker: приложение открывается сразу из памяти телефона, в том числе без интернета.
 // При ЛЮБОМ изменении файлов приложения увеличьте VERSION: браузер увидит новый sw.js,
 // в фоне скачает свежие файлы, и со следующего открытия заработает новая версия.
-const VERSION = 'v1.10.0';
+const VERSION = 'v1.11.0';
 const SHELL = `shell-${VERSION}`;
 const CDN = 'cdn-v1';
 
@@ -15,6 +15,7 @@ const SHELL_FILES = [
   'js/lib/dates.js',
   'js/lib/money.js',
   'js/lib/budget.js',
+  'js/lib/analytics.js',
   'js/lib/voice-parse.js',
   'js/lib/receipt-parse.js',
   'js/data/store.js',
@@ -31,6 +32,7 @@ const SHELL_FILES = [
   'js/ui/shop-sheet.js',
   'js/ui/voice-card.js',
   'js/screens/shops.js',
+  'js/screens/analytics.js',
   'js/screens/home.js',
   'js/screens/history.js',
   'js/screens/savings.js',
