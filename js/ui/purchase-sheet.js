@@ -30,11 +30,11 @@ function ReceiptNotes({ notes }) {
 // opts: { tx } — правка; { shopId, draft? } — новая покупка (draft приходит из голосового ввода)
 export function PurchaseSheet({ opts, onClose }) {
   const app = useApp();
-  const { envelopes, shops, shopById, today, family, user, txs, openShopEdit } = app;
+  const { envelopes, today, family, user, txs, openShopEdit } = app;
   const editing = opts?.tx || null;
   const main = mainDailyEnvelope(envelopes);
 
-  const [shopId, setShopId] = useState('other');
+  const [shopId, setShopId] = useState('');
   const [date, setDate] = useState(today);
   const [rows, setRows] = useState([emptyRow()]);
   const [onlyTotal, setOnlyTotal] = useState(false);
@@ -53,7 +53,7 @@ export function PurchaseSheet({ opts, onClose }) {
   useEffect(() => {
     if (!opts) return;
     const src = editing || opts.draft || {};
-    setShopId(src.shopId || opts.shopId || 'other');
+    setShopId(src.shopId || opts.shopId || '');
     setDate(src.date || today);
     const items = src.items || [];
     setRows(items.length ? items.map((it) => ({ name: it.name, price: toInputString(it.amount) })) : [emptyRow()]);
@@ -80,9 +80,11 @@ export function PurchaseSheet({ opts, onClose }) {
   const rowsInvalid = parsed.some((p) => Number.isNaN(p.amount));
   const items = onlyTotal ? [] : parsed.filter((p) => p.amount > 0);
   const amount = onlyTotal ? parseAmount(total || '0') : items.reduce((s, p) => s + p.amount, 0);
-  const valid = !rowsInvalid && amount > 0 && !Number.isNaN(amount);
+  const visibleShops = app.shopsOn(date).filter((s) => !s.archived || (editing && s.id === editing.shopId));
+  const selectedShop = visibleShops.find((s) => s.id === shopId) || visibleShops.find((s) => s.id === 'other') || visibleShops[0];
+  const valid = selectedShop && !rowsInvalid && amount > 0 && !Number.isNaN(amount);
 
-  const visibleShops = shops.filter((s) => !s.archived || s.id === shopId);
+
 
   const setRow = (i, patch) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   // Знакомый товар: подставляем последнюю цену, если её ещё не ввели
@@ -149,7 +151,7 @@ export function PurchaseSheet({ opts, onClose }) {
   const submit = (e) => {
     e.preventDefault();
     if (!valid) return;
-    const data = { envelopeId: main.id, type: 'expense', amount, shopId, items, note: '', date };
+    const data = { envelopeId: main.id, type: 'expense', amount, shopId: selectedShop.id, items, note: '', date };
     if (editing) app.updateTx(editing, data);
     else app.addTx({ ...data, createdBy: { uid: user.uid, name: user.name }, createdAt: Date.now() });
     onClose();
@@ -165,7 +167,7 @@ export function PurchaseSheet({ opts, onClose }) {
           <strong>Магазина «${opts.draft.shopGuess}» нет в списке</strong>
           <p>Создать раздел с таким названием? Название можно поправить потом.</p>
           <button type="button" class="btn btn--primary" onClick=${async () => {
-            const id = await app.saveShop({ name: opts.draft.shopGuess, icon: '🏪', order: Date.now(), archived: false });
+            const id = await app.saveShop({ name: opts.draft.shopGuess, icon: '🏪', order: Date.now(), archived: false }, date);
             if (id) setShopId(id);
             setGuessDone(true);
           }}>Создать «${opts.draft.shopGuess}»</button>
@@ -173,11 +175,11 @@ export function PurchaseSheet({ opts, onClose }) {
       </div>`}
       <div class="chips chips--scroll" role="radiogroup" aria-label="Раздел">
         ${visibleShops.map(
-          (s) => html`<button type="button" role="radio" aria-checked=${s.id === shopId} class=${`chip ${s.id === shopId ? 'chip--active' : ''}`} onClick=${() => setShopId(s.id)}>
+          (s) => html`<button type="button" role="radio" aria-checked=${s.id === selectedShop?.id} class=${`chip ${s.id === selectedShop?.id ? 'chip--active' : ''}`} onClick=${() => setShopId(s.id)}>
             ${shopName(s)}
           </button>`,
         )}
-        <button type="button" class="chip" onClick=${() => openShopEdit({})}>+ Раздел</button>
+        <button type="button" class="chip" onClick=${() => openShopEdit({ date, onCreated: setShopId })}>+ Раздел</button>
       </div>
 
       <div class="date-row">

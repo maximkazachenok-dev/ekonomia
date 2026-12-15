@@ -24,7 +24,7 @@ export function VoiceCard() {
     const t = phrase.trim();
     if (!t) return;
     const parsed = parsePurchase(t, shops, today);
-    openPurchase({ shopId: parsed.shopId || 'other', draft: { ...parsed, shopId: parsed.shopId || 'other', phrase: t } });
+    openPurchase({ draft: { ...parsed, phrase: t } });
     setText('');
   };
 
