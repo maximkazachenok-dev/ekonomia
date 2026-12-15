@@ -42,7 +42,6 @@ function useToday() {
 const TABS = [
   { id: 'home', label: 'Главная', icon: Icon.home },
   { id: 'shops', label: 'Расходы', icon: Icon.bag },
-  { id: 'analytics', label: 'Аналитика', icon: Icon.chart },
   { id: 'history', label: 'История', icon: Icon.list },
   { id: 'savings', label: 'Копилки', icon: Icon.piggy },
   { id: 'settings', label: 'Настройки', icon: Icon.settings },
@@ -299,6 +298,7 @@ function Budget({ backend, user, fid }) {
   };
 
   const Screen = { home: HomeScreen, shops: ShopsScreen, analytics: AnalyticsScreen, history: HistoryScreen, savings: SavingsScreen, settings: SettingsScreen }[tab];
+  const activeTab = tab === 'analytics' ? 'settings' : tab;
   const hasSpendable = envelopes.some((e) => !e.archived && e.kind !== 'savings');
 
   return html`<${AppContext.Provider} value=${ctx}>
@@ -309,7 +309,7 @@ function Budget({ backend, user, fid }) {
     <nav class="tabbar">
       <div class="tabbar__pill">
         ${TABS.map(
-          (t) => html`<button class=${`tabbar__btn ${tab === t.id ? 'tabbar__btn--active' : ''}`} onClick=${() => { setTab(t.id); window.scrollTo(0, 0); }} aria-current=${tab === t.id ? 'page' : undefined}>
+          (t) => html`<button class=${`tabbar__btn ${activeTab === t.id ? 'tabbar__btn--active' : ''}`} onClick=${() => { setTab(t.id); window.scrollTo(0, 0); }} aria-current=${activeTab === t.id ? 'page' : undefined}>
             ${t.icon}<span>${t.label}</span>
           </button>`,
         )}
