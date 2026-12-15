@@ -190,7 +190,7 @@ export function createFirebaseBackend(config) {
         members: arrayUnion(user.uid),
         [`memberNames.${user.uid}`]: user.name,
       });
-      batch.set(doc(db, 'users', user.uid), { familyId: fid });
+      batch.set(doc(db, 'users', user.uid), { familyId: fid, joinCode: code });
       try {
         await batch.commit();
       } catch (e) {
