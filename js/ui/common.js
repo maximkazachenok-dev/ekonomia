@@ -1,6 +1,36 @@
 import { html, useEffect, useState, createContext, useContext } from '../lib/preact.js';
 import { formatAmount, currencySymbol } from '../lib/money.js';
+import { addDays } from '../lib/dates.js';
 import { monogram } from '../lib/budget.js';
+
+export function PendingStatus() {
+  const [offline, setOffline] = useState(navigator.onLine === false);
+  useEffect(() => {
+    const refresh = () => setOffline(navigator.onLine === false);
+    window.addEventListener('online', refresh);
+    window.addEventListener('offline', refresh);
+    refresh();
+    return () => {
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('offline', refresh);
+    };
+  }, []);
+  return html`<span class="pending" role="status">${offline ? '🟠 Нет интернета' : '⏳ Синхронизация…'}</span>`;
+}
+
+export function DateRow({ today, date, setDate, label }) {
+  return html`<div class="date-row">
+    ${['Сегодня', 'Вчера', 'Позавчера'].map((day, d) => {
+      const iso = addDays(today, -d);
+      const short = iso.slice(8) + '.' + iso.slice(5, 7);
+      return html`<button type="button" class=${`chip chip--small ${date === iso ? 'chip--active' : ''}`}
+        aria-pressed=${date === iso} onClick=${() => setDate(iso)}>
+        ${day}, ${short}
+      </button>`;
+    })}
+    <input class="input input--date" type="date" value=${date} max=${today} onInput=${(e) => e.target.value && setDate(e.target.value)} aria-label=${label} />
+  </div>`;
+}
 
 export const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);

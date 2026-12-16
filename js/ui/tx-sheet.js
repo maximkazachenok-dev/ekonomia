@@ -1,8 +1,7 @@
 // Шторка «Добавить трату» / «Изменить» / «Отложить в копилку».
 import { html, useState, useEffect } from '../lib/preact.js';
-import { BottomSheet, Numpad, useApp } from './common.js';
+import { DateRow, BottomSheet, Numpad, useApp } from './common.js';
 import { parseAmount, toInputString, currencySymbol } from '../lib/money.js';
-import { addDays } from '../lib/dates.js';
 import { mainDailyEnvelope, shopName, dailyAllowance, envelopeLimit } from '../lib/budget.js';
 import { formatMoney } from '../lib/money.js';
 
@@ -145,15 +144,7 @@ export function TxSheet({ opts, onClose }) {
       ${showMore
         ? html`<div class="tx-extra">
             <input class="input" type="text" placeholder="Заметка (необязательно)" value=${note} onInput=${(e) => setNote(e.target.value)} maxlength="80" />
-            <div class="date-row">
-              ${[0, 1, 2].map((d) => {
-                const iso = addDays(today, -d);
-                return html`<button type="button" class=${`chip chip--small ${date === iso ? 'chip--active' : ''}`} onClick=${() => setDate(iso)}>
-                  ${['Сегодня', 'Вчера', 'Позавчера'][d]}
-                </button>`;
-              })}
-              <input class="input input--date" type="date" value=${date} max=${today} onInput=${(e) => e.target.value && setDate(e.target.value)} aria-label="Дата" />
-            </div>
+            <${DateRow} today=${today} date=${date} setDate=${setDate} label="Дата" />
           </div>`
         : html`<button type="button" class="link-btn" onClick=${() => setShowMore(true)}>+ заметка или другая дата</button>`}
 

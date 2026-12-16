@@ -334,6 +334,7 @@ function Budget({ backend, user, fid }) {
 }
 
 function App() {
+  const [saveFailed, setSaveFailed] = useState(false);
   const [backend, setBackend] = useState(null);
   const [user, setUser] = useState(undefined);
   const [profile, setProfile] = useState(undefined);
@@ -341,7 +342,12 @@ function App() {
   useEffect(() => {
     createBackend()
       .then((b) => {
-        b.setErrorHandler?.((e) => showToast(e.message));
+        b.setErrorHandler?.((e) => {
+          if (e.isWriteError) {
+            console.error(e);
+            setSaveFailed(true);
+          } else showToast(e.message);
+        });
         setBackend(b);
       })
       .catch((e) => {
@@ -365,7 +371,11 @@ function App() {
   else if (!profile?.familyId) content = html`<${Onboarding} backend=${backend} user=${user} />`;
   else content = html`<${Budget} key=${profile.familyId} backend=${backend} user=${user} fid=${profile.familyId} />`;
 
-  return html`${content}<${Toasts} />`;
+  return html`${content}<${Toasts} />
+    ${saveFailed && html`<div class="toast save-error" role="alert">
+      <span>🔴 Ошибка сохранения. Проверьте последние изменения.</span>
+      <button class="toast__btn" onClick=${() => setSaveFailed(false)}>Закрыть</button>
+    </div>`}`;
 }
 
 // Отклик на нажатие: кнопка «проседает», даже если палец коснулся её на мгновение.

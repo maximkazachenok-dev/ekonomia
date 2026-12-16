@@ -446,7 +446,10 @@ label.btn { cursor: pointer; }
 .screen > .chips { padding: 0 2px; }
 
 .tx-extra { display: flex; flex-direction: column; gap: 8px; }
-.date-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.date-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(146px, 100%), 1fr)); gap: 6px; }
+.date-row .chip { justify-content: center; padding-inline: 4px; white-space: normal; }
+.date-row .input { min-width: 0; width: 100%; }
+.pending { display: block; color: var(--muted); font-size: 13px; }
 .tx-actions { display: flex; gap: 8px; }
 
 /* ── Формы ──────────────────────────────────────────── */
@@ -662,6 +665,7 @@ label.btn { cursor: pointer; }
   z-index: 100;
   animation: toast-in 0.2s ease;
 }
+.toast.save-error { top: calc(env(safe-area-inset-top, 0px) + 12px); bottom: auto; border-radius: 16px; }
 .toast__btn { color: #6fe0b0; font-weight: 700; white-space: nowrap; padding: 4px 0; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 

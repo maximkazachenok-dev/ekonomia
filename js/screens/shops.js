@@ -1,6 +1,6 @@
 // Вкладка «Расходы» (раньше «Магазины»): разделы покупок (магазины и категории) и покупки в них.
 import { html, useState, useMemo } from '../lib/preact.js';
-import { useApp, Money, Icon, Mono } from '../ui/common.js';
+import { PendingStatus, useApp, Money, Icon, Mono } from '../ui/common.js';
 import { shopName, shopTotals, priceList } from '../lib/budget.js';
 import { addDays, relativeDay, formatDay } from '../lib/dates.js';
 
@@ -165,7 +165,7 @@ function ShopDetail({ shop }) {
                   ${t.items.map((it) => html`<span class="purchase__item"><span>${it.name}</span><${Money} kop=${it.amount} forceKop=${it.amount % 100 !== 0} /></span>`)}
                 </span>`
               : html`<span class="purchase__items">${t.note || 'без списка товаров'}</span>`}
-            ${t.pending && html`<span class="purchase__items pending">⏳ отправится, когда появится интернет</span>`}
+            ${t.pending && html`<${PendingStatus} />`}
           </button>
         </div>`,
       )}

@@ -1,9 +1,8 @@
 // Шторка покупки: раздел (магазин), дата и список «что купили — сколько стоит».
 // Покупка — обычная трата в главном конверте с дневным лимитом, плюс shopId и items.
 import { html, useState, useEffect, useMemo } from '../lib/preact.js';
-import { BottomSheet, useApp, Money, Icon } from './common.js';
+import { DateRow, BottomSheet, useApp, Money, Icon } from './common.js';
 import { parseAmount, toInputString, currencySymbol, formatMoney } from '../lib/money.js';
-import { addDays } from '../lib/dates.js';
 import { mainDailyEnvelope, shopName, itemSuggestions, lastPrice, priceChange } from '../lib/budget.js';
 import { parseReceipt } from '../lib/receipt-parse.js';
 
@@ -182,15 +181,7 @@ export function PurchaseSheet({ opts, onClose }) {
         <button type="button" class="chip" onClick=${() => openShopEdit({ date, onCreated: setShopId })}>+ Раздел</button>
       </div>
 
-      <div class="date-row">
-        ${[0, 1, 2].map((d) => {
-          const iso = addDays(today, -d);
-          return html`<button type="button" class=${`chip chip--small ${date === iso ? 'chip--active' : ''}`} onClick=${() => setDate(iso)}>
-            ${['Сегодня', 'Вчера', 'Позавчера'][d]}
-          </button>`;
-        })}
-        <input class="input input--date" type="date" value=${date} max=${today} onInput=${(e) => e.target.value && setDate(e.target.value)} aria-label="Дата покупки" />
-      </div>
+      <${DateRow} today=${today} date=${date} setDate=${setDate} label="Дата покупки" />
 
       ${!editing &&
       (receiptOpen
