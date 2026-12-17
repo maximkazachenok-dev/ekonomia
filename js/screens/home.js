@@ -24,7 +24,7 @@ function PeriodRuler({ period, today, daysLeft }) {
   </div>`;
 }
 
-function DailyCard({ env, hero }) {
+function DailyCard({ env, hero, actions }) {
   const { txs, today, period, family, openTx, plan } = useApp();
   const limit = envelopeLimit(env, plan);
   const d = dailyAllowance({ limit, txs, envelopeId: env.id, today, period });
@@ -37,7 +37,7 @@ function DailyCard({ env, hero }) {
   let headline;
   if (d.remainingTotal <= 0 && d.spentToday === 0) headline = 'Бюджет до зарплаты исчерпан';
   else if (d.leftToday < 0) headline = `Перерасход за сегодня`;
-  else if (isMain) headline = d.spentToday === 0 ? 'Сегодня можно потратить' : 'Сегодня осталось';
+  else if (isMain) headline = d.spentToday === 0 ? 'Сегодня можно потратить' : 'Осталось сегодня';
   else if (d.spentToday === 0) headline = `Сегодня на «${env.name}» можно`;
   else headline = `Сегодня на «${env.name}» осталось`;
 
@@ -52,29 +52,21 @@ function DailyCard({ env, hero }) {
       </div>
       <${ProgressBar} percent=${usedPct} status=${d.status} />
     </button>
-    ${hero && html`<${PeriodRuler} period=${period} today=${today} daysLeft=${d.daysLeft} />`}
-    <dl class="daily__stats">
-      <div>
-        <dt>Осталось до ${formatDay(period.end, { short: true })}</dt>
-        <dd><${Money} kop=${d.remainingTotal} /> <span class="muted">из ${formatMoney(limit, cur)}</span></dd>
-      </div>
-      <div>
-        <dt>Завтра будет</dt>
-        <dd>
-          ${d.tomorrow !== null
-            ? html`≈ <${Money} kop=${Math.max(0, d.tomorrow)} />`
-            : html`зарплата`}
-        </dd>
-      </div>
-    </dl>
-    ${hero &&
-    d.evenDaily > 0 &&
+  </section>
+  ${actions}
+  <details class="card period-detail">
+    <summary class="forecast">
+      <span>До ${formatDay(period.end)}<strong><${Money} kop=${d.remainingTotal} /></strong></span>
+      <span>Завтра, если больше не тратить<strong>${d.tomorrow === null ? 'Зарплата' : html`≈ <${Money} kop=${Math.max(0, d.tomorrow)} />`}</strong></span>
+    </summary>
+    <${PeriodRuler} period=${period} today=${today} daysLeft=${d.daysLeft} />
+    ${d.evenDaily > 0 &&
     html`<p class=${`daily__pace ${pace >= 0 ? 'daily__pace--good' : 'daily__pace--bad'}`}>
       ${pace >= 0
         ? html`Идёте с запасом: на ${formatMoney(pace, cur)} в день больше плана (${formatMoney(d.evenDaily, cur)})`
         : html`Нужно притормозить: на ${formatMoney(-pace, cur)} в день меньше плана (${formatMoney(d.evenDaily, cur)})`}
     </p>`}
-  </section>`;
+  </details>`;
 }
 
 // Распределение дохода: доход − распределено = свободно, и категории с суммами.
@@ -103,7 +95,7 @@ function AllocationCard() {
       <span class="muted">−</span>
       <span><${Money} kop=${allocated} /> распределено</span>
       <span class="muted">=</span>
-      <span class=${plan.free < 0 ? 'neg' : 'pos'}><${Money} kop=${plan.free} /> свободно</span>
+      <span class=${plan.free < 0 ? 'neg' : 'pos'}><${Money} kop=${plan.free} /> по плану</span>
     </div>
 
     <ul class="env-list">
@@ -201,21 +193,27 @@ function StatsBanner() {
 }
 
 export function HomeScreen() {
-  const { envelopes, txs, period, family, summaryPending, openSummary, setTab, envById, plan } = useApp();
+  const { today, openPurchase, openTx, openStats, envelopes, txs, period, family, summaryPending, openSummary, setTab, envById, plan } = useApp();
   const active = envelopes.filter((e) => !e.archived);
   const hasDaily = active.some((e) => e.kind === 'daily');
   const daily = active.filter((e) => e.kind === 'daily' && (plan || e.limit > 0));
-  // Пока доход не введён или ещё ничего не распределено — блок распределения выше голосового ввода
+  // При первой настройке показываем план сразу.
   const allocFirst = !plan || Object.keys(plan.mandatory).length === 0;
   const savings = active.filter((e) => e.kind === 'savings');
   const recent = txs.filter((t) => envById[t.envelopeId]).slice(0, 5);
 
+  const actions = html`<div class="actions">
+    <button class="btn btn--primary" onClick=${() => openTx({ envelopeId: daily[0]?.id })}>${Icon.plus} Добавить трату</button>
+    ${hasDaily && html`<button class="btn btn--ghost" onClick=${() => openPurchase({})}>${Icon.receipt} Покупка</button>`}
+  </div>`;
   return html`<div class="screen">
+
     <header class="screen__head">
       <div>
-        <p class="eyebrow">${family.name} · ${formatDay(period.start, { short: true })} — ${formatDay(period.end, { short: true })}</p>
+        <p class="eyebrow">${formatDay(today)} · ${family.name}</p>
         <h1 class="screen__title">Сегодня</h1>
       </div>
+      <button class="icon-btn" aria-label="Статистика" onClick=${openStats}>${Icon.chart}</button>
     </header>
 
     ${summaryPending &&
@@ -225,20 +223,23 @@ export function HomeScreen() {
       <span class="banner__chev">${Icon.chevron}</span>
     </button>`}
 
-    ${daily.map((e, i) => html`<${DailyCard} key=${e.id} env=${e} hero=${i === 0} />`)}
-    ${allocFirst && html`<${AllocationCard} />`}
-    ${hasDaily && html`<${VoiceCard} />`}
-    ${!allocFirst && html`<${AllocationCard} />`}
-    <${SavingsCard} envelopes=${savings} />
-    <${StatsBanner} />
-
-    ${recent.length > 0 &&
-    html`<section class="card">
+    ${!plan && html`<${AllocationCard} />`}
+    ${daily.map((e, i) => html`<${DailyCard} key=${e.id} env=${e} hero=${i === 0} actions=${i === 0 ? actions : null} />`)}
+    ${!daily.length && active.some(e => e.kind !== 'savings') && actions}
+    ${plan && allocFirst && html`<${AllocationCard} />`}
+    ${recent.length > 0 && html`<section class="card">
       <div class="card__title-row">
         <h2 class="card__title">Последние записи</h2>
-        <button class="link-btn" onClick=${() => setTab('history')}>Все</button>
+        <button class="link-btn" onClick=${() => { setTab('history'); window.scrollTo(0, 0); }}>Все</button>
       </div>
-      <ul class="tx-list">${recent.map((t) => html`<${TxRow} key=${t.id} tx=${t} showDate />`)}</ul>
+      <ul class="tx-list">${recent.slice(0, 3).map(t => html`<${TxRow} key=${t.id} tx=${t} showDate />`)}</ul>
+      ${recent.length > 3 && html`<details><summary>Ещё записи</summary>
+        <ul class="tx-list">${recent.slice(3).map(t => html`<${TxRow} key=${t.id} tx=${t} showDate />`)}</ul>
+      </details>`}
     </section>`}
+    ${!allocFirst && html`<details class="card plan"><summary>План бюджета</summary><${AllocationCard} /></details>`}
+    <${StatsBanner} />
+    ${hasDaily && html`<${VoiceCard} />`}
+    <${SavingsCard} envelopes=${savings} />
   </div>`;
 }

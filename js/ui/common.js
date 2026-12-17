@@ -19,16 +19,25 @@ export function PendingStatus() {
 }
 
 export function DateRow({ today, date, setDate, label }) {
-  return html`<div class="date-row">
-    ${['Сегодня', 'Вчера', 'Позавчера'].map((day, d) => {
-      const iso = addDays(today, -d);
-      const short = iso.slice(8) + '.' + iso.slice(5, 7);
-      return html`<button type="button" class=${`chip chip--small ${date === iso ? 'chip--active' : ''}`}
-        aria-pressed=${date === iso} onClick=${() => setDate(iso)}>
-        ${day}, ${short}
+  const quick = ['Сегодня', 'Вчера', 'Позавчера'];
+  const custom = !quick.some((_, i) => date === addDays(today, -i));
+  return html`<div class="date-row" role="group" aria-label=${label}>
+    ${quick.map((day, i) => {
+      const iso = addDays(today, -i);
+      return html`<button type="button" aria-pressed=${date === iso} onClick=${() => setDate(iso)}>
+        <strong>${day}</strong><span>${iso.slice(8)}.${iso.slice(5, 7)}</span>
       </button>`;
     })}
-    <input class="input input--date" type="date" value=${date} max=${today} onInput=${(e) => e.target.value && setDate(e.target.value)} aria-label=${label} />
+    <label class=${custom ? 'is-custom' : ''}>
+      <strong>Другая дата</strong>
+      <span>${custom ? date.split('-').reverse().join('.') : 'Календарь'}</span>
+      <input type="date" value=${date} max=${today} aria-label=${label + ' — другая дата'}
+        onChange=${e => {
+          const field = e.currentTarget;
+          if (field.value && field.validity.valid && field.value <= today) setDate(field.value);
+          else field.value = date;
+        }} />
+    </label>
   </div>`;
 }
 

@@ -307,14 +307,14 @@ function Budget({ backend, user, fid }) {
     </main>
 
     <nav class="tabbar">
-      <div class="tabbar__pill">
+      <div class="tabbar__pill" style=${{ '--pos': TABS.findIndex((t) => t.id === activeTab) }}>
         ${TABS.map(
           (t) => html`<button class=${`tabbar__btn ${activeTab === t.id ? 'tabbar__btn--active' : ''}`} onClick=${() => { setTab(t.id); window.scrollTo(0, 0); }} aria-current=${activeTab === t.id ? 'page' : undefined}>
             ${t.icon}<span>${t.label}</span>
           </button>`,
         )}
       </div>
-      ${(tab === 'home' || tab === 'history') &&
+      ${tab === 'history' &&
       hasSpendable &&
       html`<button class="fab" onClick=${() => setTxOpts({})} aria-label="Добавить трату">${Icon.plus}</button>`}
       ${tab === 'shops' &&

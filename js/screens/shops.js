@@ -81,7 +81,7 @@ function ShopList() {
     </header>
     ${spentAll > 0 &&
     html`<div class="share">
-      <p class="share__total"><${Money} kop=${spentAll} forceKop=${spentAll % 100 !== 0} /> <span class="muted">из дневного лимита</span></p>
+      <p class="share__total"><${Money} kop=${spentAll} forceKop=${spentAll % 100 !== 0} /> <span class="muted">потрачено за период</span></p>
       <div class="share__bar" role="img" aria-label=${`Доли разделов: ${ranked.map((s) => `${shopName(s)} ${Math.round((totals[s.id].spent / spentAll) * 100)}%`).join(', ')}`}>
         ${ranked.map((s) => html`<span class=${`share__seg mono--shade${shadeOf(s)}`} style=${{ flexGrow: totals[s.id].spent }}></span>`)}
       </div>

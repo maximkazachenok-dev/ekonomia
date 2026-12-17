@@ -172,15 +172,14 @@ export function PurchaseSheet({ opts, onClose }) {
           }}>Создать «${opts.draft.shopGuess}»</button>
         </div>
       </div>`}
-      <div class="chips chips--scroll" role="radiogroup" aria-label="Раздел">
-        ${visibleShops.map(
-          (s) => html`<button type="button" role="radio" aria-checked=${s.id === selectedShop?.id} class=${`chip ${s.id === selectedShop?.id ? 'chip--active' : ''}`} onClick=${() => setShopId(s.id)}>
-            ${shopName(s)}
-          </button>`,
-        )}
-        <button type="button" class="chip" onClick=${() => openShopEdit({ date, onCreated: setShopId })}>+ Раздел</button>
+      <div class="store-choice">
+        <select class="input" disabled=${!visibleShops.length} aria-label="Раздел покупки" value=${selectedShop?.id || ''} onChange=${(e) => setShopId(e.currentTarget.value)}>
+          ${!visibleShops.length && html`<option value="">Нет разделов</option>`}
+          ${visibleShops.map((s) => html`<option value=${s.id}>${shopName(s)}</option>`)}
+        </select>
+        <button type="button" class="link-btn" onClick=${() => openShopEdit({ date, onCreated: setShopId })}>+ Раздел</button>
       </div>
-
+      ${!visibleShops.length && html`<p class="field__hint">Чтобы записать покупку, добавьте раздел для выбранного периода.</p>`}
       <${DateRow} today=${today} date=${date} setDate=${setDate} label="Дата покупки" />
 
       ${!editing &&

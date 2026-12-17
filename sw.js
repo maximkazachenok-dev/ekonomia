@@ -1,7 +1,7 @@
 // Service worker: приложение открывается сразу из памяти телефона, в том числе без интернета.
 // При ЛЮБОМ изменении файлов приложения увеличьте VERSION: браузер увидит новый sw.js,
 // в фоне скачает свежие файлы, и со следующего открытия заработает новая версия.
-const VERSION = 'v1.12.1';
+const VERSION = 'v1.13.0';
 const SHELL = `shell-${VERSION}`;
 const CDN = 'cdn-v1';
 
@@ -9,6 +9,7 @@ const SHELL_FILES = [
   './',
   'index.html',
   'css/app.css',
+  'icons/budget-wave.jpg',
   'js/app.js',
   'js/config.js',
   'js/lib/preact.js',

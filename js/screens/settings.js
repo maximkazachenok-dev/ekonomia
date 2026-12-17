@@ -182,6 +182,6 @@ export function SettingsScreen() {
       <button class="btn btn--danger-ghost btn--block" onClick=${() => backend.signOut()}>Выйти</button>
     </section>`}
 
-    <p class="footnote">Экономия денег · v1.12.1</p>
+    <p class="footnote">Экономия денег · v1.13.0</p>
   </div>`;
 }
