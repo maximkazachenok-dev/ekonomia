@@ -3,7 +3,7 @@ import { useApp, Money, ProgressBar, Icon, Mono } from '../ui/common.js';
 import { dailyAllowance, envelopeProgress, savingsProgress, envelopeLimit, mandatoryEnvelopes, allocationsFromPrevious, periodStats, activeSubs, subSpent } from '../lib/budget.js';
 import { formatDay, pluralDays, addDays, daysBetween, parseISO } from '../lib/dates.js';
 import { formatMoney } from '../lib/money.js';
-import { TxRow } from './history.js';
+import { BudgetBot } from '../ui/budget-bot.js';
 import { VoiceCard } from '../ui/voice-card.js';
 
 // Линейка периода: штрих на каждый день от зарплаты до зарплаты.
@@ -34,29 +34,33 @@ function DailyCard({ env, hero, actions }) {
   // Главный конверт тратит свободные деньги («сколько можно потратить сегодня»), остальные — свои суммы
   const isMain = plan && env.id === plan.mainEnvelopeId;
 
+  const status = d.leftToday <= 0 ? 'over' : d.status;
+  const amount = formatMoney(d.leftToday, cur);
   let headline;
   if (d.remainingTotal <= 0 && d.spentToday === 0) headline = 'Бюджет до зарплаты исчерпан';
+  else if (d.leftToday === 0) headline = 'Лимит на день исчерпан';
   else if (d.leftToday < 0) headline = `Перерасход за сегодня`;
   else if (isMain) headline = d.spentToday === 0 ? 'Сегодня можно потратить' : 'Осталось сегодня';
   else if (d.spentToday === 0) headline = `Сегодня на «${env.name}» можно`;
   else headline = `Сегодня на «${env.name}» осталось`;
 
-  return html`<section class=${`card daily daily--${d.status} ${hero ? 'daily--hero' : ''}`} style=${{ '--env': env.color }}>
-    <button class="daily__tap" onClick=${() => openTx({ envelopeId: env.id })} aria-label=${`Добавить трату в «${env.name}»`}>
+  return html`<section class=${`card daily daily--${status} ${hero ? 'daily--hero' : ''}`} style=${{ '--env': env.color }}>
+    <button class="daily__tap" onClick=${() => openTx({ envelopeId: env.id })} aria-label=${`${headline}: ${amount} — добавить трату в «${env.name}»`}>
       <div class="daily__label">${headline}</div>
-      <div class="daily__amount"><${Money} kop=${d.leftToday < 0 ? d.leftToday : Math.max(0, d.leftToday)} big /></div>
+      ${hero && html`<${BudgetBot} status=${status} />`}
+      <div class="daily__amount" style=${{ '--digits': Math.max(5, amount.length - 2) }}><${Money} kop=${d.leftToday < 0 ? d.leftToday : Math.max(0, d.leftToday)} big /></div>
       <div class="daily__sub">
         ${d.spentToday > 0
-          ? html`потрачено <${Money} kop=${d.spentToday} /> из <${Money} kop=${Math.max(0, d.todayLimit)} /> на сегодня`
+          ? html`потрачено <${Money} kop=${d.spentToday} /> из <${Money} kop=${Math.max(0, d.todayLimit)} />`
           : html`это лимит на сегодня`}
       </div>
-      <${ProgressBar} percent=${usedPct} status=${d.status} />
+      <${ProgressBar} percent=${usedPct} status=${status} />
     </button>
   </section>
   ${actions}
   <details class="card period-detail">
     <summary class="forecast">
-      <span>До ${formatDay(period.end)}<strong><${Money} kop=${d.remainingTotal} /></strong></span>
+      <span>На покупки до ${formatDay(period.end)}<strong><${Money} kop=${d.remainingTotal} /></strong></span>
       <span>Завтра, если больше не тратить<strong>${d.tomorrow === null ? 'Зарплата' : html`≈ <${Money} kop=${Math.max(0, d.tomorrow)} />`}</strong></span>
     </summary>
     <${PeriodRuler} period=${period} today=${today} daysLeft=${d.daysLeft} />
@@ -192,15 +196,58 @@ function StatsBanner() {
   </button>`;
 }
 
+// Округление не должно скрывать остаток или небольшой перерасход.
+function spentLabel(ratio) {
+  if (ratio === null) return '—';
+  if (ratio > 9.99) return '>999%';
+  if (ratio > 1 && ratio < 1.01) return '>100%';
+  if (ratio > 0 && ratio < .01) return '<1%';
+  if (ratio > .99 && ratio < 1) return '>99%';
+  return Math.round(100 * ratio) + '%';
+}
+
+function PeriodChart() {
+  const { envelopes, txs, period, plan, setTab } = useApp();
+  const { totalSpent, totalLimit, left } = periodStats({ envelopes, txs, period, plan });
+  const ratio = totalLimit > 0 ? totalSpent / totalLimit : null;
+  const over = plan && left < 0;
+  const share = ratio === null ? (over ? 100 : 0) : Math.min(100, ratio * 100);
+  const percent = spentLabel(ratio);
+  return html`<section class=${'card cycle' + (over ? ' cycle--over' : '')}>
+    <div class="card__title-row">
+      <h2 class="card__title">Бюджет на расходы</h2>
+      <button class="link-btn" onClick=${() => { setTab('history'); window.scrollTo(0, 0); }}>История</button>
+    </div>
+    <p class="cycle__dates">${formatDay(period.start, { short: true })} — ${formatDay(addDays(period.end, -1), { short: true })} · без копилок</p>
+    <div class="cycle__body">
+      <div class="cycle__ring">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="52" stroke="var(--track)" />
+          <circle cx="60" cy="60" r="52" stroke="var(--spent)" pathLength="100"
+            stroke-dasharray="100 100" stroke-dashoffset=${100 - share} transform="rotate(-90 60 60)" />
+        </svg>
+        <strong>${percent}</strong><span>${ratio === null ? 'нет лимита' : 'потрачено'}</span>
+      </div>
+      <dl>
+        <dt>Бюджет на период</dt>
+        <dd>${plan ? html`<${Money} kop=${totalLimit} />` : 'Нет плана'}</dd>
+        <dt class="cycle__spent">Потрачено</dt><dd><${Money} kop=${totalSpent} /></dd>
+        ${plan && html`<dt class="cycle__left">${over ? 'Перерасход' : 'Осталось'}</dt>
+          <dd><${Money} kop=${Math.abs(left)} /></dd>`}
+      </dl>
+    </div>
+  </section>`;
+}
+
 export function HomeScreen() {
-  const { today, openPurchase, openTx, openStats, envelopes, txs, period, family, summaryPending, openSummary, setTab, envById, plan } = useApp();
+  const { today, openPurchase, openTx, openStats, envelopes, family, summaryPending, openSummary, plan } = useApp();
   const active = envelopes.filter((e) => !e.archived);
   const hasDaily = active.some((e) => e.kind === 'daily');
   const daily = active.filter((e) => e.kind === 'daily' && (plan || e.limit > 0));
   // При первой настройке показываем план сразу.
   const allocFirst = !plan || Object.keys(plan.mandatory).length === 0;
   const savings = active.filter((e) => e.kind === 'savings');
-  const recent = txs.filter((t) => envById[t.envelopeId]).slice(0, 5);
+
 
   const actions = html`<div class="actions">
     <button class="btn btn--primary" onClick=${() => openTx({ envelopeId: daily[0]?.id })}>${Icon.plus} Добавить трату</button>
@@ -208,11 +255,8 @@ export function HomeScreen() {
   </div>`;
   return html`<div class="screen">
 
-    <header class="screen__head">
-      <div>
-        <p class="eyebrow">${formatDay(today)} · ${family.name}</p>
-        <h1 class="screen__title">Сегодня</h1>
-      </div>
+    <header class="screen__head home-head">
+      <h1>${family.name}<span>${formatDay(today)}</span></h1>
       <button class="icon-btn" aria-label="Статистика" onClick=${openStats}>${Icon.chart}</button>
     </header>
 
@@ -226,17 +270,8 @@ export function HomeScreen() {
     ${!plan && html`<${AllocationCard} />`}
     ${daily.map((e, i) => html`<${DailyCard} key=${e.id} env=${e} hero=${i === 0} actions=${i === 0 ? actions : null} />`)}
     ${!daily.length && active.some(e => e.kind !== 'savings') && actions}
+    ${plan || hasDaily ? html`<${PeriodChart} />` : null}
     ${plan && allocFirst && html`<${AllocationCard} />`}
-    ${recent.length > 0 && html`<section class="card">
-      <div class="card__title-row">
-        <h2 class="card__title">Последние записи</h2>
-        <button class="link-btn" onClick=${() => { setTab('history'); window.scrollTo(0, 0); }}>Все</button>
-      </div>
-      <ul class="tx-list">${recent.slice(0, 3).map(t => html`<${TxRow} key=${t.id} tx=${t} showDate />`)}</ul>
-      ${recent.length > 3 && html`<details><summary>Ещё записи</summary>
-        <ul class="tx-list">${recent.slice(3).map(t => html`<${TxRow} key=${t.id} tx=${t} showDate />`)}</ul>
-      </details>`}
-    </section>`}
     ${!allocFirst && html`<details class="card plan"><summary>План бюджета</summary><${AllocationCard} /></details>`}
     <${StatsBanner} />
     ${hasDaily && html`<${VoiceCard} />`}
