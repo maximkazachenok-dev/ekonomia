@@ -33,7 +33,7 @@ async function exportCsv({ backend, fid, envById, shopById, family, today }) {
 
 export function SettingsScreen() {
   const app = useApp();
-  const { backend, family, fid, envelopes, user, openEnvelope, updateFamily, plan, openIncome } = app;
+  const { backend, family, fid, envelopes, user, openEnvelope, updateFamily, plan, openIncome, setTab } = app;
   const [showArchived, setShowArchived] = useState(false);
   const isCloud = backend.mode === 'cloud';
   const members = Object.entries(family.memberNames || {});
@@ -55,6 +55,17 @@ export function SettingsScreen() {
 
   return html`<div class="screen">
     <header class="screen__head"><h1 class="screen__title">Настройки</h1></header>
+
+    <section class="card card--flush">
+      <button class="env-row analysis-settings-link" type="button" onClick=${() => { setTab('analytics'); window.scrollTo(0, 0); }}>
+        ${Icon.chart}
+        <span class="env-row__main">
+          <strong>Аналитика</strong>
+          <span class="env-row__sub muted">Расходы по месяцам и расчётным периодам</span>
+        </span>
+        <span class="env-row__chev">${Icon.chevron}</span>
+      </button>
+    </section>
 
     <section class="card">
       <h2 class="card__title">Семья</h2>
@@ -171,6 +182,6 @@ export function SettingsScreen() {
       <button class="btn btn--danger-ghost btn--block" onClick=${() => backend.signOut()}>Выйти</button>
     </section>`}
 
-    <p class="footnote">Экономия денег · v1.9.2</p>
+    <p class="footnote">Экономия денег · v1.14.0</p>
   </div>`;
 }

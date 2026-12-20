@@ -27,6 +27,7 @@ import {
   arrayUnion,
   getDoc,
   getDocs,
+  getDocsFromServer,
   updateDoc,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
@@ -88,7 +89,11 @@ export function createFirebaseBackend(config) {
   // Ошибки фоновых записей показываем через этот колбэк (ставит App).
   let onError = (e) => console.error(e);
   const commit = (batch) => {
-    batch.commit().catch((e) => onError(humanize(e)));
+    batch.commit().catch((e) => {
+      const error = humanize(e);
+      error.isWriteError = true;
+      onError(error);
+    });
   };
 
   return {
@@ -215,6 +220,8 @@ export function createFirebaseBackend(config) {
       const q = query(famCol(fid, 'transactions'), where('date', '>=', since), orderBy('date', 'desc'));
       return onSnapshot(
         q,
+        // Подтверждение записи меняет только hasPendingWrites.
+        { includeMetadataChanges: true },
         (s) =>
           cb(
             s.docs
@@ -275,8 +282,9 @@ export function createFirebaseBackend(config) {
       commit(batch);
     },
 
-    async fetchAllTransactions(fid) {
-      const s = await getDocs(query(famCol(fid, 'transactions'), orderBy('date', 'desc')));
+    async fetchAllTransactions(fid, { fromServer = false } = {}) {
+      const ref = query(famCol(fid, 'transactions'), orderBy('date', 'desc'));
+      const s = await (fromServer ? getDocsFromServer(ref) : getDocs(ref));
       return s.docs.map((d) => ({ id: d.id, ...d.data() }));
     },
 

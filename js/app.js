@@ -8,6 +8,7 @@ import { IncomeSheet } from './ui/income-sheet.js';
 import { AllocateSheet } from './ui/allocate-sheet.js';
 import { PurchaseSheet } from './ui/purchase-sheet.js';
 import { ShopSheet } from './ui/shop-sheet.js';
+import { AnalyticsScreen } from './screens/analytics.js';
 import { ShopsScreen } from './screens/shops.js';
 import { HomeScreen } from './screens/home.js';
 import { HistoryScreen } from './screens/history.js';
@@ -17,7 +18,7 @@ import { Onboarding } from './screens/onboarding.js';
 import { LoginScreen } from './screens/login.js';
 import { createBackend, balanceChangesFor } from './data/store.js';
 import {
-  getPeriod, previousPeriod, periodSummary, applyEnvelopeToPlan, mainDailyEnvelope, DEFAULT_SHOPS, shopName,
+  getPeriod, previousPeriod, periodSummary, applyEnvelopeToPlan, mainDailyEnvelope, DEFAULT_SHOPS, FIRST_SHOP_PERIOD, shopsForPeriod, shopName,
   newPlan, withIncome, allocate, allocationsFromPrevious, allocateSubs,
 } from './lib/budget.js';
 import { todayISO, formatDay } from './lib/dates.js';
@@ -64,13 +65,15 @@ function Budget({ backend, user, fid }) {
   const [allocEnv, setAllocEnv] = useState(null);
   const [extraPeriods, setExtraPeriods] = useState(0);
   const [periods, setPeriods] = useState(null);
-  const [shops, setShops] = useState(null);
+  const [shopRecords, setShops] = useState(null);
   const [purchaseOpts, setPurchaseOpts] = useState(null);
   const [shopEdit, setShopEdit] = useState(null);
   const [openShopId, setOpenShopId] = useState(null);
 
   const payday = family?.payday || 10;
   const period = useMemo(() => getPeriod(today, payday), [today, payday]);
+  const shopPeriod = useMemo(() => getPeriod(today, 10), [today]);
+  const shops = useMemo(() => shopRecords && shopsForPeriod(shopRecords, txs || [], shopPeriod), [shopRecords, txs, shopPeriod]);
   const prevPeriod = useMemo(() => previousPeriod(period, payday), [period, payday]);
   // Грузим текущий и прошлый период; «Показать раньше» в истории добавляет ещё по одному.
   const since = useMemo(() => {
@@ -87,8 +90,8 @@ function Budget({ backend, user, fid }) {
 
   // Разделы «Другое» и «Бытовая химия и гигиена» есть в каждом бюджете (в том числе созданном до их появления)
   useEffect(() => {
-    if (shops && DEFAULT_SHOPS.some((d) => !shops.find((s) => s.id === d.id))) backend.ensureDefaultShops(fid);
-  }, [shops === null]);
+    if (shopPeriod.start < FIRST_SHOP_PERIOD && shops && DEFAULT_SHOPS.some((d) => !shops.find((s) => s.id === d.id))) backend.ensureDefaultShops(fid);
+  }, [shops === null, shopPeriod.start]);
 
   // v1.7.0: главный конверт «Магазин» переименован в «Расходы» (один раз; потом имя можно менять как угодно)
   useEffect(() => {
@@ -263,11 +266,16 @@ function Budget({ backend, user, fid }) {
     openEnvelope: setEnvEdit,
     shops,
     shopById,
+    shopPeriod,
+    shopsOn: (date) => {
+      const selected = getPeriod(date, 10);
+      return selected.start === shopPeriod.start ? shops : shopsForPeriod(shopRecords, txs, selected);
+    },
     openShopId,
     setOpenShopId,
     openPurchase: setPurchaseOpts,
     openShopEdit: setShopEdit,
-    saveShop: (shop) => backend.saveShop(fid, shop).catch((e) => showToast(e.message)),
+    saveShop: (shop, date = today) => backend.saveShop(fid, shop.id ? shop : { ...shop, periodStart: getPeriod(date, 10).start }).catch((e) => showToast(e.message)),
     openSummary: () => setSummaryOpen(true),
     openStats: () => setStatsOpen(true),
     periods,
@@ -289,7 +297,8 @@ function Budget({ backend, user, fid }) {
     updateFamily: (patch) => backend.updateFamily(fid, patch).catch((e) => showToast(e.message)),
   };
 
-  const Screen = { home: HomeScreen, shops: ShopsScreen, history: HistoryScreen, savings: SavingsScreen, settings: SettingsScreen }[tab];
+  const Screen = { home: HomeScreen, shops: ShopsScreen, analytics: AnalyticsScreen, history: HistoryScreen, savings: SavingsScreen, settings: SettingsScreen }[tab];
+  const activeTab = tab === 'analytics' ? 'settings' : tab;
   const hasSpendable = envelopes.some((e) => !e.archived && e.kind !== 'savings');
 
   return html`<${AppContext.Provider} value=${ctx}>
@@ -298,19 +307,19 @@ function Budget({ backend, user, fid }) {
     </main>
 
     <nav class="tabbar">
-      <div class="tabbar__pill">
+      <div class="tabbar__pill" style=${{ '--pos': TABS.findIndex((t) => t.id === activeTab) }}>
         ${TABS.map(
-          (t) => html`<button class=${`tabbar__btn ${tab === t.id ? 'tabbar__btn--active' : ''}`} onClick=${() => { setTab(t.id); window.scrollTo(0, 0); }} aria-current=${tab === t.id ? 'page' : undefined}>
+          (t) => html`<button class=${`tabbar__btn ${activeTab === t.id ? 'tabbar__btn--active' : ''}`} onClick=${() => { setTab(t.id); window.scrollTo(0, 0); }} aria-current=${activeTab === t.id ? 'page' : undefined}>
             ${t.icon}<span>${t.label}</span>
           </button>`,
         )}
       </div>
-      ${(tab === 'home' || tab === 'history') &&
+      ${tab === 'history' &&
       hasSpendable &&
       html`<button class="fab" onClick=${() => setTxOpts({})} aria-label="Добавить трату">${Icon.plus}</button>`}
       ${tab === 'shops' &&
       mainDailyEnvelope(envelopes) &&
-      html`<button class="fab" onClick=${() => setPurchaseOpts({ shopId: openShopId || 'other' })} aria-label="Добавить покупку">${Icon.plus}</button>`}
+      html`<button class="fab" onClick=${() => setPurchaseOpts({ shopId: shopById[openShopId]?.archived ? null : openShopId })} aria-label="Добавить покупку">${Icon.plus}</button>`}
     </nav>
 
     <${TxSheet} opts=${txOpts} onClose=${() => setTxOpts(null)} />
@@ -325,6 +334,7 @@ function Budget({ backend, user, fid }) {
 }
 
 function App() {
+  const [saveFailed, setSaveFailed] = useState(false);
   const [backend, setBackend] = useState(null);
   const [user, setUser] = useState(undefined);
   const [profile, setProfile] = useState(undefined);
@@ -332,7 +342,12 @@ function App() {
   useEffect(() => {
     createBackend()
       .then((b) => {
-        b.setErrorHandler?.((e) => showToast(e.message));
+        b.setErrorHandler?.((e) => {
+          if (e.isWriteError) {
+            console.error(e);
+            setSaveFailed(true);
+          } else showToast(e.message);
+        });
         setBackend(b);
       })
       .catch((e) => {
@@ -356,7 +371,11 @@ function App() {
   else if (!profile?.familyId) content = html`<${Onboarding} backend=${backend} user=${user} />`;
   else content = html`<${Budget} key=${profile.familyId} backend=${backend} user=${user} fid=${profile.familyId} />`;
 
-  return html`${content}<${Toasts} />`;
+  return html`${content}<${Toasts} />
+    ${saveFailed && html`<div class="toast save-error" role="alert">
+      <span>🔴 Ошибка сохранения. Проверьте последние изменения.</span>
+      <button class="toast__btn" onClick=${() => setSaveFailed(false)}>Закрыть</button>
+    </div>`}`;
 }
 
 // Отклик на нажатие: кнопка «проседает», даже если палец коснулся её на мгновение.

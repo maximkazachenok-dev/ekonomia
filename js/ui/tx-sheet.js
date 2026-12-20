@@ -1,15 +1,14 @@
 // Шторка «Добавить трату» / «Изменить» / «Отложить в копилку».
 import { html, useState, useEffect } from '../lib/preact.js';
-import { BottomSheet, Numpad, useApp } from './common.js';
+import { DateRow, BottomSheet, Numpad, useApp } from './common.js';
 import { parseAmount, toInputString, currencySymbol } from '../lib/money.js';
-import { addDays } from '../lib/dates.js';
 import { mainDailyEnvelope, shopName, dailyAllowance, envelopeLimit } from '../lib/budget.js';
 import { formatMoney } from '../lib/money.js';
 
 // opts: { tx } — редактирование; { envelopeId, type } — новая операция
 export function TxSheet({ opts, onClose }) {
   const app = useApp();
-  const { envelopes, envById, today, family, user, shops, txs, period, plan } = app;
+  const { envelopes, envById, today, family, user, txs, period, plan } = app;
   const editing = opts?.tx || null;
   const presetEnv = editing ? envById[editing.envelopeId] : envById[opts?.envelopeId];
   const isSavings = presetEnv?.kind === 'savings';
@@ -23,14 +22,14 @@ export function TxSheet({ opts, onClose }) {
   const [note, setNote] = useState('');
   const [date, setDate] = useState(today);
   const [showMore, setShowMore] = useState(false);
-  const [shopId, setShopId] = useState('other');
+  const [shopId, setShopId] = useState('');
   // Новый раздел дневных расходов («Столовая») создаётся прямо здесь, вместе с тратой
   const [newShop, setNewShop] = useState(null);
   const [subId, setSubId] = useState('');
 
   useEffect(() => {
     if (!opts) return;
-    setShopId('other');
+    setShopId('');
     setNewShop(null);
     setSubId(editing?.subId || '');
     setAmount(editing ? toInputString(editing.amount) : '');
@@ -48,13 +47,15 @@ export function TxSheet({ opts, onClose }) {
   const main = mainDailyEnvelope(envelopes);
   // Траты из свободных денег относятся к разделу (магазину, «Столовой» или «Другое»)
   const isMainDaily = !editing && envelopeId === main?.id;
-  const activeShops = shops.filter((s) => !s.archived);
+  const activeShops = app.shopsOn(date).filter((s) => !s.archived);
+  const selectedShop = activeShops.find((s) => s.id === shopId) || activeShops.find((s) => s.id === 'other') || activeShops[0];
+  const creating = newShop !== null || (isMainDaily && !selectedShop);
   const newName = (newShop || '').trim();
   const sameShop = newName && activeShops.find((s) => shopName(s).toLowerCase() === newName.toLowerCase());
-  const valid = kop > 0 && envelopeId && (newShop === null || newName);
+  const valid = kop > 0 && envelopeId && (!creating || newName);
 
   // Один список: разделы дневного лимита и остальные категории. При правке — только категории.
-  const where = newShop !== null ? 'new' : isMainDaily ? `shop:${shopId}` : `env:${envelopeId}`;
+  const where = creating ? 'new' : isMainDaily ? `shop:${selectedShop.id}` : `env:${envelopeId}`;
   const pick = (v) => {
     if (v === 'new') {
       setEnvelopeId(main.id);
@@ -87,9 +88,9 @@ export function TxSheet({ opts, onClose }) {
     const data = { amount: kop, envelopeId, type, note: note.trim(), date };
     if (envSubs.length) data.subId = envSubs.some((s) => s.id === subId) ? subId : null;
     if (isMainDaily) {
-      data.shopId = shopId;
-      if (newShop !== null) {
-        data.shopId = sameShop?.id || (await app.saveShop({ name: newName, order: Date.now(), archived: false }));
+      data.shopId = selectedShop?.id;
+      if (creating) {
+        data.shopId = sameShop?.id || (await app.saveShop({ name: newName, order: Date.now(), archived: false }, date));
         if (!data.shopId) return;
       }
     }
@@ -134,24 +135,16 @@ export function TxSheet({ opts, onClose }) {
         ${envSubs.map((s) => html`<option value=${s.id}>${s.name}</option>`)}
       </select>`}
 
-      ${newShop !== null &&
+      ${creating &&
       html`<div class="tx-newshop">
-        <input class="input" value=${newShop} onInput=${(e) => setNewShop(e.target.value)} placeholder="Название: Столовая, Кофе…" maxlength="30" aria-label="Название нового раздела" />
+        <input class="input" value=${newShop || ''} onInput=${(e) => setNewShop(e.target.value)} placeholder="Название: Столовая, Кофе…" maxlength="30" aria-label="Название нового раздела" />
         <span class="field__hint">${sameShop ? 'Такой раздел уже есть — трата попадёт в него.' : `Трата вычтется из дневного лимита, а сумма по разделу будет видна во вкладке «Расходы» и в статистике.`}</span>
       </div>`}
 
       ${showMore
         ? html`<div class="tx-extra">
             <input class="input" type="text" placeholder="Заметка (необязательно)" value=${note} onInput=${(e) => setNote(e.target.value)} maxlength="80" />
-            <div class="date-row">
-              ${[0, 1, 2].map((d) => {
-                const iso = addDays(today, -d);
-                return html`<button type="button" class=${`chip chip--small ${date === iso ? 'chip--active' : ''}`} onClick=${() => setDate(iso)}>
-                  ${['Сегодня', 'Вчера', 'Позавчера'][d]}
-                </button>`;
-              })}
-              <input class="input input--date" type="date" value=${date} max=${today} onInput=${(e) => e.target.value && setDate(e.target.value)} aria-label="Дата" />
-            </div>
+            <${DateRow} today=${today} date=${date} setDate=${setDate} label="Дата" />
           </div>`
         : html`<button type="button" class="link-btn" onClick=${() => setShowMore(true)}>+ заметка или другая дата</button>`}
 

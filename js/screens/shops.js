@@ -1,8 +1,8 @@
 // Вкладка «Расходы» (раньше «Магазины»): разделы покупок (магазины и категории) и покупки в них.
 import { html, useState, useMemo } from '../lib/preact.js';
-import { useApp, Money, Icon, Mono } from '../ui/common.js';
+import { PendingStatus, useApp, Money, Icon, Mono } from '../ui/common.js';
 import { shopName, shopTotals, priceList } from '../lib/budget.js';
-import { relativeDay, formatDay } from '../lib/dates.js';
+import { addDays, relativeDay, formatDay } from '../lib/dates.js';
 
 const pluralPurchases = (n) => {
   const a = n % 100;
@@ -59,7 +59,7 @@ function PriceCard() {
 }
 
 function ShopList() {
-  const { shops, txs, period, setOpenShopId, openShopEdit, saveShop } = useApp();
+  const { shops, txs, shopPeriod: period, setOpenShopId, openShopEdit, saveShop } = useApp();
   const [showHidden, setShowHidden] = useState(false);
   const totals = useMemo(() => shopTotals(txs, period.start, period.end), [txs, period]);
   const active = shops.filter((s) => !s.archived);
@@ -75,18 +75,19 @@ function ShopList() {
   return html`<div class="screen">
     <header class="screen__head">
       <div>
-        <p class="eyebrow">${formatDay(period.start, { short: true })} — ${formatDay(period.end, { short: true })}</p>
+        <p class="eyebrow">${formatDay(period.start, { short: true })} — ${formatDay(addDays(period.end, -1), { short: true })}</p>
         <h1 class="screen__title">Расходы</h1>
       </div>
     </header>
     ${spentAll > 0 &&
     html`<div class="share">
-      <p class="share__total"><${Money} kop=${spentAll} forceKop=${spentAll % 100 !== 0} /> <span class="muted">из дневного лимита</span></p>
+      <p class="share__total"><${Money} kop=${spentAll} forceKop=${spentAll % 100 !== 0} /> <span class="muted">потрачено за период</span></p>
       <div class="share__bar" role="img" aria-label=${`Доли разделов: ${ranked.map((s) => `${shopName(s)} ${Math.round((totals[s.id].spent / spentAll) * 100)}%`).join(', ')}`}>
         ${ranked.map((s) => html`<span class=${`share__seg mono--shade${shadeOf(s)}`} style=${{ flexGrow: totals[s.id].spent }}></span>`)}
       </div>
     </div>`}
 
+    ${!active.length && html`<p class="muted">В этом периоде пока нет разделов расходов.</p>`}
     <section class="card card--flush">
       <ul class="env-list">
         ${active.map((s) => {
@@ -114,7 +115,7 @@ function ShopList() {
 
     ${hidden.length > 0 &&
     html`<button class="link-btn" onClick=${() => setShowHidden(!showHidden)}>
-      ${showHidden ? 'Спрятать скрытые' : `Скрытые разделы (${hidden.length})`}
+      ${showHidden ? 'Свернуть архив' : `Архив разделов (${hidden.length})`}
     </button>`}
     ${showHidden &&
     html`<section class="card card--flush">
@@ -122,8 +123,9 @@ function ShopList() {
         ${hidden.map(
           (s) => html`<li key=${s.id} class="env-row env-row--archived">
             <${Mono} name=${shopName(s)} />
-            <span class="env-row__main"><span class="env-row__name">${shopName(s)}</span></span>
-            <button class="link-btn" onClick=${() => saveShop({ id: s.id, archived: false })}>Вернуть</button>
+            <button class="link-btn" onClick=${() => { setOpenShopId(s.id); window.scrollTo(0, 0); }}>${shopName(s)}</button>
+            ${s.periodStart && html`<span class="muted">${formatDay(s.periodStart, { short: true })} ${s.periodStart.slice(0, 4)}</span>`}
+            ${!s.pastPeriod && html`<button class="link-btn" onClick=${() => saveShop({ id: s.id, archived: false })}>Вернуть</button>`}
           </li>`,
         )}
       </ul>
@@ -132,7 +134,7 @@ function ShopList() {
 }
 
 function ShopDetail({ shop }) {
-  const { txs, today, period, family, user, setOpenShopId, openShopEdit, openPurchase, since, loadEarlier } = useApp();
+  const { txs, today, shopPeriod: period, family, user, setOpenShopId, openShopEdit, openPurchase, since, loadEarlier } = useApp();
   const list = txs.filter((t) => t.shopId === shop.id && t.type === 'expense');
   const totals = shopTotals(list, period.start, period.end)[shop.id];
   const multi = (family.members || []).length > 1;
@@ -141,13 +143,13 @@ function ShopDetail({ shop }) {
     <header class="shop-head">
       <button class="icon-btn" onClick=${() => setOpenShopId(null)} aria-label="Назад к разделам">${Icon.back}</button>
       <h1 class="screen__title">${shopName(shop)}</h1>
-      <button class="link-btn" onClick=${() => openShopEdit(shop)}>Изменить</button>
+      ${!shop.archived && html`<button class="link-btn" onClick=${() => openShopEdit(shop)}>Изменить</button>`}
     </header>
     <p class="muted">
-      ${totals ? html`За период: <${Money} kop=${totals.spent} /> · ${pluralPurchases(totals.count)}` : 'В этом периоде покупок нет'}
+      ${shop.archived ? html`Архив · ${pluralPurchases(list.length)} с ${formatDay(since)}` : totals ? html`За период: <${Money} kop=${totals.spent} /> · ${pluralPurchases(totals.count)}` : 'В этом периоде покупок нет'}
     </p>
 
-    <button class="btn btn--primary btn--block" onClick=${() => openPurchase({ shopId: shop.id })}>+ Покупка</button>
+    ${!shop.archived && html`<button class="btn btn--primary btn--block" onClick=${() => openPurchase({ shopId: shop.id })}>+ Покупка</button>`}
 
     ${list.length > 0 &&
     html`<section class="card card--flush">
@@ -163,7 +165,7 @@ function ShopDetail({ shop }) {
                   ${t.items.map((it) => html`<span class="purchase__item"><span>${it.name}</span><${Money} kop=${it.amount} forceKop=${it.amount % 100 !== 0} /></span>`)}
                 </span>`
               : html`<span class="purchase__items">${t.note || 'без списка товаров'}</span>`}
-            ${t.pending && html`<span class="purchase__items pending">⏳ отправится, когда появится интернет</span>`}
+            ${t.pending && html`<${PendingStatus} />`}
           </button>
         </div>`,
       )}

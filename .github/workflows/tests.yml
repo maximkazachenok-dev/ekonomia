@@ -17,3 +17,4 @@ jobs:
       - run: node tests/budget.test.js
       - run: node tests/voice.test.js
       - run: node tests/receipt.test.js
+      - run: node --test tests/analytics.test.js

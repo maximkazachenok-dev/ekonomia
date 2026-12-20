@@ -1,6 +1,45 @@
 import { html, useEffect, useState, createContext, useContext } from '../lib/preact.js';
 import { formatAmount, currencySymbol } from '../lib/money.js';
+import { addDays } from '../lib/dates.js';
 import { monogram } from '../lib/budget.js';
+
+export function PendingStatus() {
+  const [offline, setOffline] = useState(navigator.onLine === false);
+  useEffect(() => {
+    const refresh = () => setOffline(navigator.onLine === false);
+    window.addEventListener('online', refresh);
+    window.addEventListener('offline', refresh);
+    refresh();
+    return () => {
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('offline', refresh);
+    };
+  }, []);
+  return html`<span class="pending" role="status">${offline ? '🟠 Нет интернета' : '⏳ Синхронизация…'}</span>`;
+}
+
+export function DateRow({ today, date, setDate, label }) {
+  const quick = ['Сегодня', 'Вчера', 'Позавчера'];
+  const custom = !quick.some((_, i) => date === addDays(today, -i));
+  return html`<div class="date-row" role="group" aria-label=${label}>
+    ${quick.map((day, i) => {
+      const iso = addDays(today, -i);
+      return html`<button type="button" aria-pressed=${date === iso} onClick=${() => setDate(iso)}>
+        <strong>${day}</strong><span>${iso.slice(8)}.${iso.slice(5, 7)}</span>
+      </button>`;
+    })}
+    <label class=${custom ? 'is-custom' : ''}>
+      <strong>Другая дата</strong>
+      <span>${custom ? date.split('-').reverse().join('.') : 'Календарь'}</span>
+      <input type="date" value=${date} max=${today} aria-label=${label + ' — другая дата'}
+        onChange=${e => {
+          const field = e.currentTarget;
+          if (field.value && field.validity.valid && field.value <= today) setDate(field.value);
+          else field.value = date;
+        }} />
+    </label>
+  </div>`;
+}
 
 export const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);

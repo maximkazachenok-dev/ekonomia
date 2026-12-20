@@ -1,5 +1,5 @@
 import { html, useState, useMemo } from '../lib/preact.js';
-import { useApp, Money, Mono } from '../ui/common.js';
+import { PendingStatus, useApp, Money, Mono } from '../ui/common.js';
 import { relativeDay, formatDay } from '../lib/dates.js';
 import { shopName } from '../lib/budget.js';
 
@@ -27,7 +27,7 @@ export function TxRow({ tx, showDate = false }) {
         <span class="tx-row__name">${title}</span>
         <span class="tx-row__meta muted">
           ${meta.join(' · ')}
-          ${tx.pending ? html` · <span class="pending" title="Отправится, когда появится интернет">⏳</span>` : ''}
+          ${tx.pending && html`<${PendingStatus} />`}
         </span>
       </span>
       <span class=${`tx-row__amount ${isSave ? (tx.type === 'deposit' ? 'tx-row__amount--plus' : '') : ''}`}>

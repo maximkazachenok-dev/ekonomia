@@ -2,8 +2,8 @@
 // Траты за всё время загружаются один раз при открытии (в приложении — только два последних периода).
 import { html, useState, useEffect, useMemo } from '../lib/preact.js';
 import { BottomSheet, useApp, Money } from './common.js';
-import { periodsSince, periodStats, statsTotals, shopTotals, shopName } from '../lib/budget.js';
-import { formatDay } from '../lib/dates.js';
+import { dailyAllowance, periodsSince, periodStats, statsTotals, shopTotals, shopName } from '../lib/budget.js';
+import { formatDay, addDays } from '../lib/dates.js';
 
 function PeriodDetails({ s }) {
   const { shopById } = useApp();
@@ -74,6 +74,7 @@ export function StatsSheet({ open, onClose }) {
   const scale = Math.max(1, ...stats.map((s) => Math.max(s.totalSpent, s.totalLimit || 0)));
 
   return html`<${BottomSheet} open=${true} onClose=${onClose} title="Статистика">
+    <${Rhythm} key=${today} />
     ${totals.plannedCount > 0
       ? html`<div class=${`summary__hero ${totals.saved > 0 ? 'summary__hero--good' : ''}`}>
           <span>${totals.saved >= 0 ? 'Сэкономлено за всё время' : 'Перерасход за всё время'}</span>
@@ -111,4 +112,30 @@ export function StatsSheet({ open, onClose }) {
     </ul>
     <p class="field__hint">Тёмная полоса — потрачено, светлая — сколько было запланировано. «+» — осталось от плана, «−» — перерасход. Нажмите на месяц, чтобы увидеть категории и магазины.</p>
   <//>`;
+}
+
+// Дневные значения рассчитываем тем же способом, что и на главной.
+function Rhythm() {
+  const { today, period, plan, txs } = useApp();
+  const [day, pick] = useState(today);
+  if (!plan?.mainEnvelopeId) return null;
+  const d = dailyAllowance({ limit: plan.free, txs, envelopeId: plan.mainEnvelopeId, today: day, period });
+  const pct = d.todayLimit > 0 ? Math.max(0, Math.min(100, Math.round(100 * d.leftToday / d.todayLimit))) : 0;
+  return html`<div class="rhythm">
+    <div class="week">
+      ${Array.from({ length: 7 }, (_, i) => {
+        const iso = addDays(today, i - 6);
+        const weekday = new Date(iso + 'T12:00').toLocaleDateString('ru', { weekday: 'short' });
+        return html`<button disabled=${iso < period.start} aria-label=${formatDay(iso)} aria-pressed=${day === iso}
+          onClick=${() => pick(iso)}>${weekday}<b>${iso.slice(-2)}</b></button>`;
+      })}
+    </div>
+    <div class="dial" style=${{ '--pct': pct + '%' }} aria-live="polite">
+      <div><b>${pct}%</b>
+        ${d.leftToday < 0 ? 'Перерасход' : day === today ? 'Осталось сегодня' : 'Остаток за день'}
+        <strong><${Money} kop=${Math.abs(d.leftToday)} /></strong>
+      </div>
+    </div>
+    <p>Потрачено <${Money} kop=${d.spentToday} /> из <${Money} kop=${Math.max(0, d.todayLimit)} /></p>
+  </div>`;
 }
